@@ -1,0 +1,61 @@
+{
+  "manifest_version": 3,
+  "name": "경제 용어 하이라이터",
+  "version": "1.0.0",
+  "description": "경제 기사 속 어려운 용어에 밑줄을 긋고, 마우스를 올리면 쉬운 설명을 보여줍니다.",
+  "minimum_chrome_version": "114",
+  "permissions": ["storage", "sidePanel"],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "경제 용어 하이라이터 열기",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "sidepanel/index.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://n.news.naver.com/*",
+        "https://news.naver.com/*",
+        "https://m.news.naver.com/*",
+        "https://finance.naver.com/*",
+        "https://stock.naver.com/*",
+        "https://m.stock.naver.com/*",
+        "https://v.daum.net/*",
+        "https://news.daum.net/*",
+        "https://*.hankyung.com/*",
+        "https://*.mk.co.kr/*",
+        "https://*.sedaily.com/*",
+        "https://*.edaily.co.kr/*",
+        "https://*.mt.co.kr/*",
+        "https://biz.chosun.com/*",
+        "https://*.fnnews.com/*",
+        "https://*.yna.co.kr/*",
+        "https://*.heraldcorp.com/*",
+        "https://*.asiae.co.kr/*"
+      ],
+      "js": [
+        "data/terms.js",
+        "lib/store.js",
+        "content/matcher.js",
+        "content/highlighter.js",
+        "content/tooltip.js",
+        "content/main.js"
+      ],
+      "css": ["content/highlight.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

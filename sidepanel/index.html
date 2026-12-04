@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>경제 용어 하이라이터</title>
+  <link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header class="top">
+    <h1>경제 용어 하이라이터</h1>
+    <nav class="tabs" role="tablist" aria-label="보기 선택">
+      <button type="button" role="tab" id="tab-article" data-tab="article" aria-controls="view-article" aria-selected="true">이 기사</button>
+      <button type="button" role="tab" id="tab-vocab" data-tab="vocab" aria-controls="view-vocab" aria-selected="false">단어장</button>
+      <button type="button" role="tab" id="tab-stats" data-tab="stats" aria-controls="view-stats" aria-selected="false">통계</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="view-article" class="view" role="tabpanel" aria-labelledby="tab-article"></section>
+
+    <section id="view-vocab" class="view" role="tabpanel" aria-labelledby="tab-vocab" hidden>
+      <div class="filters">
+        <input type="search" id="vocab-query" placeholder="용어나 뜻으로 검색" aria-label="단어장 검색">
+        <select id="vocab-category" aria-label="분야 필터">
+          <option value="">전체 분야</option>
+        </select>
+      </div>
+      <div id="vocab-lists"></div>
+    </section>
+
+    <section id="view-stats" class="view" role="tabpanel" aria-labelledby="tab-stats" hidden></section>
+  </main>
+
+  <footer class="settings" aria-label="설정">
+    <div class="settings-row">
+      <label class="switch">
+        <input type="checkbox" id="set-enabled">
+        <span>하이라이트 켜기</span>
+      </label>
+      <select id="set-mode" aria-label="표시 방식">
+        <option value="first">처음 나오는 곳만</option>
+        <option value="all">모두 표시</option>
+      </select>
+    </div>
+    <div class="settings-row">
+      <button type="button" class="btn" id="btn-add">+ 용어 추가</button>
+      <button type="button" class="btn" id="btn-export">JSON 내보내기</button>
+    </div>
+    <p id="usage" class="muted small"></p>
+  </footer>
+
+  <dialog id="term-dialog" aria-labelledby="term-dialog-title">
+    <form id="term-form" novalidate>
+      <h2 id="term-dialog-title">용어 추가</h2>
+      <label>용어 <span class="req">*</span>
+        <input name="term" maxlength="30" required placeholder="예: 밸류에이션 리레이팅">
+      </label>
+      <label>다른 표기 <span class="muted small">(쉼표로 구분, 최대 5개)</span>
+        <input name="aliases" placeholder="예: 리레이팅">
+      </label>
+      <label>분류 <span class="req">*</span>
+        <select name="category" required></select>
+      </label>
+      <label>쉬운 뜻 <span class="req">*</span>
+        <textarea name="desc" rows="3" maxlength="300" required></textarea>
+      </label>
+      <label>예시·계산 예
+        <textarea name="example" rows="2" maxlength="300"></textarea>
+      </label>
+      <label>투자에 미치는 영향
+        <textarea name="impact" rows="2" maxlength="300"></textarea>
+      </label>
+      <p id="term-error" class="error" role="alert" hidden></p>
+      <p id="term-limit" class="warn small" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="term-cancel">취소</button>
+        <button type="submit" class="btn primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="../data/terms.js"></script>
+  <script src="../lib/store.js"></script>
+  <script src="panel.js"></script>
+</body>
+</html>
