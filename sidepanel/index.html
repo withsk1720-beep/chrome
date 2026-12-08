@@ -10,14 +10,25 @@
   <header class="top">
     <h1>경제 용어 하이라이터</h1>
     <nav class="tabs" role="tablist" aria-label="보기 선택">
-      <button type="button" role="tab" id="tab-article" data-tab="article" aria-controls="view-article" aria-selected="true">이 기사</button>
+      <button type="button" role="tab" id="tab-dict" data-tab="dict" aria-controls="view-dict" aria-selected="true">용어 사전</button>
+      <button type="button" role="tab" id="tab-article" data-tab="article" aria-controls="view-article" aria-selected="false">이 기사</button>
       <button type="button" role="tab" id="tab-vocab" data-tab="vocab" aria-controls="view-vocab" aria-selected="false">단어장</button>
       <button type="button" role="tab" id="tab-stats" data-tab="stats" aria-controls="view-stats" aria-selected="false">통계</button>
     </nav>
   </header>
 
   <main>
-    <section id="view-article" class="view" role="tabpanel" aria-labelledby="tab-article"></section>
+    <section id="view-dict" class="view" role="tabpanel" aria-labelledby="tab-dict">
+      <div class="filters">
+        <input type="search" id="dict-query" placeholder="경제용어나 설명으로 검색" aria-label="경제용어 검색">
+        <button type="button" class="btn" id="dict-reload" title="API에서 다시 불러오기">새로고침</button>
+      </div>
+      <div class="view-head"><h2>경제용어 사전</h2><span id="dict-count" class="muted small"></span></div>
+      <div id="dict-list"></div>
+      <p id="dict-status" class="muted small dict-status"></p>
+    </section>
+
+    <section id="view-article" class="view" role="tabpanel" aria-labelledby="tab-article" hidden></section>
 
     <section id="view-vocab" class="view" role="tabpanel" aria-labelledby="tab-vocab" hidden>
       <div class="filters">
@@ -85,5 +96,7 @@
   <script src="../data/terms.js"></script>
   <script src="../lib/store.js"></script>
   <script src="panel.js"></script>
+  <script src="../setting.js"></script>
+  <script src="dict.js"></script>
 </body>
 </html>

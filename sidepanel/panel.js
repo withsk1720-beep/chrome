@@ -16,7 +16,7 @@
   let termIndex = new Map();
   let usage = null;
   let article = { tabId: null, ids: [], title: '', supported: false };
-  const ui = { tab: 'article', query: '', category: '' };
+  const ui = { tab: 'dict', query: '', category: '' };
   let editingId = null;
   let pendingDeleteId = null;
 
