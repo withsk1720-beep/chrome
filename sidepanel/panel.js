@@ -205,7 +205,7 @@
 
     const customBody = [
       usage?.customNearLimit &&
-        h('p', { className: 'notice', text: `직접 추가한 용어가 ${usage.customCount}개입니다. 최대 ${usage.customMax}개까지 저장되니 JSON으로 내보내 백업해 두세요.` }),
+        h('p', { className: 'notice', text: `직접 추가한 용어가 ${usage.customCount}개입니다. 최대 ${usage.customMax}개까지 저장되니 엑셀로 내보내 백업해 두세요.` }),
       custom.length
         ? custom.map((t) =>
             termCard(t, [
@@ -316,7 +316,7 @@
     }
     const limit = $('#term-limit');
     if (!term && usage?.customNearLimit) {
-      limit.textContent = `직접 추가한 용어가 ${usage.customCount}/${usage.customMax}개입니다. JSON으로 내보내 백업해 두세요.`;
+      limit.textContent = `직접 추가한 용어가 ${usage.customCount}/${usage.customMax}개입니다. 엑셀로 내보내 백업해 두세요.`;
       limit.hidden = false;
     } else {
       limit.hidden = true;
@@ -362,15 +362,53 @@
 
   // ───────────── 내보내기 ─────────────
 
-  async function exportJson() {
-    const data = await store.exportData();
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  /** 저장한 단어장(시트 1)과 내가 추가한 용어(시트 2, 백업용)를 .xlsx로 내려받는다. */
+  function exportXlsx() {
+    const day = (sec) => (sec ? formatDate(new Date(sec * 1000)) : '');
+    const termCells = (t) => [t.term, (t.aliases || []).join(', '), t.category, t.desc, t.example || '', t.impact || ''];
+    const termColumns = [
+      { header: '용어', width: 18 },
+      { header: '다른 표기', width: 16 },
+      { header: '분류', width: 11 },
+      { header: '쉬운 뜻', width: 60 },
+      { header: '예시', width: 40 },
+      { header: '투자에 미치는 영향', width: 40 },
+    ];
+
+    const saved = Object.entries(state.vocab)
+      .sort((a, b) => b[1] - a[1])
+      .map(([id, at]) => [termIndex.get(id), at])
+      .filter(([t]) => t);
+
+    const bytes = EH.xlsx.buildXlsx([
+      {
+        name: '저장한 용어',
+        columns: [...termColumns, { header: '구분', width: 9 }, { header: '저장일', width: 12 }],
+        rows: saved.map(([t, at]) => [...termCells(t), t.custom ? '내 용어' : '기본 사전', day(at)]),
+      },
+      {
+        name: '내가 추가한 용어',
+        columns: [...termColumns, { header: '추가일', width: 12 }],
+        rows: state.customTerms.map((t) => [...termCells(t), day(t.createdAt)]),
+      },
+    ]);
+
+    const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
     const url = URL.createObjectURL(blob);
-    const a = h('a', { href: url, download: `econ-terms-${formatDate(new Date())}.json` });
+    const a = h('a', { href: url, download: `경제용어_단어장_${formatDate(new Date())}.xlsx` });
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  // ───────────── 확장 새로고침 ─────────────
+
+  /** 보고 있던 탭 ID를 남겨 두고 확장을 다시 불러온다. 탭 새로고침은 다시 시작한 background.js가 맡는다. */
+  async function reloadExtension() {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    await chrome.storage.local.set({ 'eh:reloadTabId': tab?.id ?? null });
+    chrome.runtime.reload();
   }
 
   // ───────────── 데이터 불러오기 ─────────────
@@ -433,7 +471,14 @@
     $('#set-enabled').addEventListener('change', (e) => act(store.saveSettings({ enabled: e.target.checked })));
     $('#set-mode').addEventListener('change', (e) => act(store.saveSettings({ mode: e.target.value })));
     $('#btn-add').addEventListener('click', () => openTermDialog());
-    $('#btn-export').addEventListener('click', () => act(exportJson()));
+    $('#btn-export').addEventListener('click', () => {
+      try {
+        exportXlsx();
+      } catch (err) {
+        toast(err?.message || String(err));
+      }
+    });
+    $('#btn-reload').addEventListener('click', () => act(reloadExtension()));
     $('#term-form').addEventListener('submit', submitTerm);
     $('#term-cancel').addEventListener('click', () => $('#term-dialog').close());
 

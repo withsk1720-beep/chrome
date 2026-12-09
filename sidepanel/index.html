@@ -56,7 +56,10 @@
     </div>
     <div class="settings-row">
       <button type="button" class="btn" id="btn-add">+ 용어 추가</button>
-      <button type="button" class="btn" id="btn-export">JSON 내보내기</button>
+      <button type="button" class="btn" id="btn-export">엑셀 내보내기</button>
+    </div>
+    <div class="settings-row">
+      <button type="button" class="btn" id="btn-reload" title="확장을 다시 불러오고, 보고 있던 탭도 새로고침합니다. 사이드 패널은 닫힙니다.">⟳ 확장 새로고침</button>
     </div>
     <p id="usage" class="muted small"></p>
   </footer>
@@ -95,6 +98,7 @@
 
   <script src="../data/terms.js"></script>
   <script src="../lib/store.js"></script>
+  <script src="../lib/xlsx.js"></script>
   <script src="panel.js"></script>
   <script src="../setting.js"></script>
   <script src="dict.js"></script>

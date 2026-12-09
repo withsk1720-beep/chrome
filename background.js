@@ -12,6 +12,13 @@ chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch((err) 
 chrome.action.setBadgeBackgroundColor({ color: '#15803d' });
 chrome.action.setBadgeTextColor({ color: '#ffffff' });
 
+// 사이드 패널의 "확장 새로고침" 버튼으로 다시 시작했다면, 보고 있던 탭을 새로고침해 하이라이트를 다시 붙인다.
+chrome.storage.local.get('eh:reloadTabId').then(async ({ 'eh:reloadTabId': tabId }) => {
+  if (tabId === undefined) return;
+  await chrome.storage.local.remove('eh:reloadTabId');
+  if (tabId != null) await chrome.tabs.reload(tabId).catch(() => {}); // 그사이 닫힌 탭이면 무시
+});
+
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg?.type !== 'eh:found' || sender.tab?.id == null) return;
   const n = Array.isArray(msg.ids) ? msg.ids.length : 0;
