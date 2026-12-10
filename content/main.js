@@ -63,7 +63,7 @@
     notifyTimer = setTimeout(() => {
       if (!store.isAlive()) return;
       const ids = state.settings.enabled ? highlighter.getFoundIds() : [];
-      chrome.runtime.sendMessage({ type: 'eh:found', ids, title: document.title }).catch(() => {});
+      chrome.runtime.sendMessage({ type: 'eh:found', ids, title: document.title, url: location.href }).catch(() => {});
     }, 200);
   }
 
@@ -101,6 +101,37 @@
     else tooltip.refresh();
   }
 
+  // 사이트별 기사 본문 영역. 앞에서부터 찾고, 없으면 일반 선택자 → 페이지 전체 순으로 쓴다.
+  const ARTICLE_SELECTORS = [
+    '#dic_area', '#newsct_article', '#articleBodyContents', // 네이버
+    '.article_view', // 다음
+    '#articletxt', // 한국경제
+    '.news_cnt_detail_wrap', // 매일경제
+    '[itemprop="articleBody"]', 'article',
+  ];
+  const ARTICLE_MAX_CHARS = 20000;
+
+  /** 요약용 기사 본문 텍스트. 너무 짧은 영역(사진 설명 등)은 건너뛴다. */
+  function extractArticle() {
+    let text = '';
+    for (const sel of ARTICLE_SELECTORS) {
+      const el = document.querySelector(sel);
+      const t = el ? el.innerText.trim() : '';
+      if (t.length >= 200) {
+        text = t;
+        break;
+      }
+    }
+    if (!text) text = (document.body?.innerText || '').trim();
+    text = text.replace(/\n{3,}/g, '\n\n');
+    return {
+      url: location.href,
+      title: document.title,
+      text: text.slice(0, ARTICLE_MAX_CHARS),
+      truncated: text.length > ARTICLE_MAX_CHARS,
+    };
+  }
+
   async function boot() {
     try {
       state = await store.loadAll();
@@ -119,10 +150,15 @@
 
     // 사이드 패널이 열릴 때 "이 기사" 탭 내용을 묻는다
     chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+      if (msg?.type === 'eh:getArticle') {
+        sendResponse(extractArticle());
+        return;
+      }
       if (msg?.type !== 'eh:getFound') return;
       sendResponse({
         ids: state.settings.enabled ? highlighter.getFoundIds() : [],
         title: document.title,
+        url: location.href,
       });
     });
 

@@ -15,7 +15,9 @@
   let state = parseAll({});
   let termIndex = new Map();
   let usage = null;
-  let article = { tabId: null, ids: [], title: '', supported: false };
+  let article = { tabId: null, ids: [], title: '', url: '', supported: false };
+  /** 기사 URL → { status: 'loading' | 'done' | 'error', text } (패널이 열려 있는 동안만 기억) */
+  const summaries = new Map();
   const ui = { tab: 'dict', query: '', category: '' };
   let editingId = null;
   let pendingDeleteId = null;
@@ -121,24 +123,112 @@
 
   // ───────────── 이 기사 ─────────────
 
+  async function summarize() {
+    const { tabId } = article;
+    if (tabId == null) return;
+    let page;
+    try {
+      page = await chrome.tabs.sendMessage(tabId, { type: 'eh:getArticle' });
+    } catch {
+      toast('기사 페이지를 새로고침한 뒤 다시 시도해 주세요.');
+      return;
+    }
+    const url = page?.url || article.url;
+    summaries.set(url, { status: 'loading', text: '' });
+    renderArticle();
+    try {
+      const text = await EH.summarizeArticle(page);
+      summaries.set(url, { status: 'done', text: page.truncated ? `${text}\n\n(기사가 길어 앞부분만 요약했습니다)` : text });
+    } catch (err) {
+      summaries.set(url, { status: 'error', text: err?.message || String(err) });
+    }
+    renderArticle();
+  }
+
+  /** "가나 ==다라== 마" → [텍스트, <mark>다라</mark>, 텍스트]. 짝이 안 맞는 == 는 지우고 글자만 남긴다. */
+  function withMarks(text) {
+    const parts = text.split('==');
+    if (parts.length % 2 === 0) return [parts.join('')];
+    return parts.map((p, i) => (i % 2 ? h('mark', { className: 'hl', text: p }) : p)).filter((p) => p !== '');
+  }
+
+  /** 요약 텍스트를 한 줄 요약 · 소제목 · 항목으로 나눠 그린다. 모든 글자는 textContent로 넣는다. */
+  function summaryContent(text) {
+    const nodes = [];
+    let list = null;
+    let section = '';
+    for (const raw of text.split('\n')) {
+      const line = raw.trim();
+      if (!line) continue;
+      const one = /^한\s*줄\s*요약\s*[:：]\s*(.*)$/.exec(line);
+      const bullet = /^[•·\-*]\s*(.*)$/.exec(line);
+      if (one) {
+        list = null;
+        nodes.push(h('p', { className: 'sum-lead' }, withMarks(one[1])));
+      } else if (bullet) {
+        if (!list) nodes.push((list = h('ul', { className: section === 'terms' ? 'sum-list terms' : 'sum-list' })));
+        const body = bullet[1];
+        const colon = section === 'terms' ? body.indexOf(':') : -1;
+        list.append(
+          colon > 0
+            ? h('li', {}, h('strong', { className: 'sum-term', text: body.slice(0, colon) }), body.slice(colon).replace(/==/g, ''))
+            : h('li', {}, withMarks(body)),
+        );
+      } else if (line.length <= 20 && !/[.。:：]$/.test(line)) {
+        // "핵심 내용", "알아 둘 경제 용어" 같은 소제목
+        list = null;
+        section = /용어/.test(line) ? 'terms' : 'points';
+        nodes.push(h('h3', { className: 'sum-head', text: line.replace(/==/g, '') }));
+      } else {
+        list = null;
+        nodes.push(h('p', {}, withMarks(line)));
+      }
+    }
+    return h('div', { className: 'summary-text' }, nodes);
+  }
+
+  function summaryBox() {
+    const s = summaries.get(article.url);
+    const loading = s?.status === 'loading';
+    return h(
+      'section',
+      { className: 'summary' },
+      h(
+        'div',
+        { className: 'view-head' },
+        h('h2', { text: 'AI 기사 요약' }),
+        h('button', {
+          type: 'button',
+          className: 'btn primary',
+          disabled: loading,
+          text: loading ? '요약하는 중…' : s ? '다시 요약' : '요약하기',
+          onclick: () => summarize(),
+        }),
+      ),
+      s?.status === 'done' && summaryContent(s.text),
+      s?.status === 'error' && h('p', { className: 'error', role: 'alert', text: s.text }),
+      s?.status === 'done' && h('p', { className: 'muted small', text: 'Claude가 만든 요약입니다. 중요한 내용은 기사 원문으로 확인하세요.' }),
+    );
+  }
+
   function renderArticle() {
     const view = $('#view-article');
     let content;
-    if (!state.settings.enabled) {
-      content = empty('하이라이트가 꺼져 있습니다. 아래 설정에서 켜 주세요.');
-    } else if (!article.supported) {
-      content = empty('지원하는 뉴스 사이트의 기사를 열면, 기사에서 찾은 용어가 여기에 표시됩니다.');
+    if (!article.supported) {
+      content = empty('지원하는 뉴스 사이트의 기사를 열면, 기사 요약과 기사에서 찾은 용어가 여기에 표시됩니다.');
     } else {
       const terms = article.ids.map((id) => termIndex.get(id)).filter(Boolean);
-      content = terms.length
-        ? [
-            h('p', { className: 'page-title', text: article.title }),
-            h('div', { className: 'view-head' }, h('h2', { text: `찾은 용어 ${terms.length}개` })),
-            terms.map((t) => termCard(t, [saveButton(t.id), knownButton(t.id)])),
-          ]
-        : empty('이 페이지에서 찾은 용어가 없습니다.');
+      content = [
+        h('p', { className: 'page-title', text: article.title }),
+        summaryBox(),
+        !state.settings.enabled
+          ? empty('하이라이트가 꺼져 있습니다. 아래 설정에서 켜 주세요.')
+          : terms.length
+            ? [h('div', { className: 'view-head' }, h('h2', { text: `찾은 용어 ${terms.length}개` })), terms.map((t) => termCard(t, [saveButton(t.id), knownButton(t.id)]))]
+            : empty('이 페이지에서 찾은 용어가 없습니다.'),
+      ];
     }
-    view.replaceChildren(...[content].flat());
+    view.replaceChildren(...[content].flat(Infinity).filter(Boolean));
   }
 
   // ───────────── 단어장 ─────────────
@@ -421,14 +511,14 @@
   }
 
   async function loadArticle() {
-    let next = { tabId: null, ids: [], title: '', supported: false };
+    let next = { tabId: null, ids: [], title: '', url: '', supported: false };
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (tab?.id != null) {
         next.tabId = tab.id;
         // 지원 사이트가 아니면 content script가 없어 오류가 난다 → supported: false
         const res = await chrome.tabs.sendMessage(tab.id, { type: 'eh:getFound' });
-        if (res) next = { tabId: tab.id, ids: res.ids || [], title: res.title || '', supported: true };
+        if (res) next = { tabId: tab.id, ids: res.ids || [], title: res.title || '', url: res.url || '', supported: true };
       }
     } catch {
       /* 지원하지 않는 페이지 */
@@ -471,6 +561,7 @@
     $('#set-enabled').addEventListener('change', (e) => act(store.saveSettings({ enabled: e.target.checked })));
     $('#set-mode').addEventListener('change', (e) => act(store.saveSettings({ mode: e.target.value })));
     $('#btn-add').addEventListener('click', () => openTermDialog());
+    EH.openTermDialog = openTermDialog; // 용어 사전 탭(dict.js)에서 내 용어를 누르면 이 창으로 수정한다
     $('#btn-export').addEventListener('click', () => {
       try {
         exportXlsx();
@@ -498,7 +589,7 @@
     });
     chrome.runtime.onMessage.addListener((msg, sender) => {
       if (msg?.type === 'eh:found' && sender.tab?.id === article.tabId) {
-        article = { tabId: sender.tab.id, ids: msg.ids || [], title: msg.title || '', supported: true };
+        article = { tabId: sender.tab.id, ids: msg.ids || [], title: msg.title || '', url: msg.url || '', supported: true };
         renderArticle();
       }
     });

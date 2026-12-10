@@ -94,11 +94,35 @@
     </form>
   </dialog>
 
+  <dialog id="dict-dialog" aria-labelledby="dict-dialog-title">
+    <form id="dict-form" novalidate>
+      <h2 id="dict-dialog-title">용어 수정</h2>
+      <p class="muted small">공공데이터 용어는 원본 대신 이 PC에 저장한 수정본을 보여 줍니다. 언제든 원래대로 되돌릴 수 있습니다.</p>
+      <label>용어 <span class="req">*</span>
+        <input name="name" maxlength="40" required>
+      </label>
+      <label>한자·다른 표기
+        <input name="hanja" maxlength="60">
+      </label>
+      <label>설명 <span class="req">*</span>
+        <textarea name="desc" rows="9" maxlength="2000" required></textarea>
+      </label>
+      <p id="dict-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn danger" id="dict-revert" hidden>원래대로</button>
+        <span class="grow"></span>
+        <button type="button" class="btn" id="dict-cancel">취소</button>
+        <button type="submit" class="btn primary">저장</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="../data/terms.js"></script>
   <script src="../lib/store.js"></script>
   <script src="../lib/xlsx.js"></script>
+  <script src="../lib/summarize.js"></script>
   <script src="panel.js"></script>
   <script src="../setting.js"></script>
   <script src="dict.js"></script>
